@@ -16,7 +16,7 @@ public class OcrApiExample {
         // 1. 파일 읽기 및 Base64 인코딩
         byte[] fileBytes = Files.readAllBytes(
 //                Path.of("sample.pdf")
-                Path.of("C:\\workspace\\source_code\\elastic_bulker\\db_rawdata\\test_doc\\Pin-OCR Bundle API 설명서 v1.03.pdf")
+                Path.of("C:\\Users\\cmuser\\Documents\\ocr-test.jpg")
 
         );
 
@@ -39,7 +39,7 @@ public class OcrApiExample {
 
         // 4. POST 요청 생성
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://192.168.0.1/v1/ocr_json"))
+                .uri(URI.create("http://192.168.9.24:8000/v1/ocr_json"))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .timeout(Duration.ofMinutes(5))

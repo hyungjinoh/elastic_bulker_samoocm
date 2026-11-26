@@ -82,7 +82,7 @@ SELECT 1 FROM DUAL
 				<data_query dataSource="db_conn1">
 					<![CDATA[
 -- =====================================================================================
---   [4-B] 파일(첨부) 레벨 색인 — "통합검색 > 부서문서 > 파일" 선택 시 사용
+--   [4-B] 파일(첨부) 레벨 색인 — "통합검색 > 전사문서 > 파일" 선택 시 사용
 --   -------------------------------------------------------------------------------------
 --   V_ECM_FILES는 이미 DOC_IS_CURRENT=1(최신 버전)만 추려내므로 ROOT_ID 경유 조인이 불필요.
 --   ACL은 파일(문서)의 DOC_ACL_ID로, 공유는 V_ECM_SHARES(TARGET_TYPE='DOCUMENT')를
@@ -122,7 +122,7 @@ SELECT
     X.FOLDER_ID                            AS "folderId",
     X.FOLDER_PATH                          AS "folderPath",
     X.MAP_NAME                             AS "gnbTabName",      -- 전사문서/부서문서/프로젝트
-	'90003'								  AS  "collapseCd",
+	'60000'								  AS  "collapseCd",
 
     -- ── 소속 프로젝트 ID + 프로젝트 필터용 속성(비정규화) ──────────────
     X.PROJECT_ID                           AS "projectId",
@@ -179,7 +179,7 @@ SELECT
 
 FROM METAECM.V_ECM_FILES X
 WHERE X.DOC_IS_CURRENT = 1
-AND X.MAP_NAME='전사문서'
+AND x.MAP_ID='SHARED'
 AND X.DOC_SERIES_ID = :docSeriesId
 AND X.FILE_ID = :fileId
 					]]>
@@ -204,6 +204,7 @@ SELECT
     -- X.FILE_NAME || '.' || X.FILE_EXTENSION         AS "attach_nm"
 FROM METAECM.V_ECM_FILES X
 WHERE X.DOC_IS_CURRENT = 1
+AND x.MAP_ID='SHARED'
 AND X.DOC_SERIES_ID = :docSeriesId
 AND X.FILE_ID = :fileId
 					]]>

@@ -3,11 +3,11 @@ package com.samoocm.service;
 import com.rayful.bulk.service.BaseEtcReader;
 import com.rayful.bulk.vo.CountLogVO;
 import com.rayful.bulk.vo.DFLoadVO;
+import com.rayful.bulk.vo.df.QueryItemVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Map;
-import java.util.Properties;
+import java.util.*;
 
 
 /**
@@ -43,6 +43,11 @@ public class deptEtcReader extends BaseEtcReader {
                 String fileContent = (String) dataMap.get("fileContent");
 //                fileContent="\n\n";
                 dataMap.put("fileContent", cleanupFileContent(fileContent));
+
+//부서리터 권한목록 추가
+                List<String> deptLeaderStr = getDeptLeaderTags(keyMap, dataMap, dfVO, etcLogVO);
+                dataMap.put("deptLeaderStr", deptLeaderStr);
+
                 etcLogVO.increaseSuccessCount();
 
         } catch (Exception e) {
@@ -69,5 +74,51 @@ public class deptEtcReader extends BaseEtcReader {
             return "";
         }
         return fcnt.replace("\\n", " ");
+    }
+
+    /**
+     * 권한 - 폴더
+     * [etc-단건] 부서문서 — 특정 문서 1건의 deptLeaderTags만 빠르게 계산
+     * [etc] 부서문서 — "부서장/팀관리자 역할이면 ACL 지정 없이 읽을 수 있다" 규칙 전용
+     * @param dfVO
+     * @param keyMap
+     * @return
+     */
+    public List<String> getDeptLeaderTags(Map<String, Object> keyMap, Map<String, Object> dataMap, DFLoadVO dfVO, CountLogVO etcLogVO) {
+        String queryId = "deptReader_query";
+
+        List<String> resultlist = new ArrayList<>();
+
+        QueryItemVO queryItemVO = dfVO.query.getEtcQuery(queryId);
+        if(queryItemVO != null) {
+            try {
+                List<Map<String, Object>> selectList = this.jdbcDAO.selectQueryList(dfVO, queryItemVO.getSql(), keyMap, queryItemVO.getConnectionId());
+
+                if(selectList != null) {
+                    for (Map<String, Object> map : selectList) {
+
+//                        DEPTLEADER:jwyou1|DEPTLEADER:koodaeun|DEPTLEADER:searchTest
+                        String deptLeaderTags = (String) map.get("deptLeaderTags");
+                        // 1. 양끝 공백 제거(trim) 후 "|" 기준으로 분리
+                        String[] splitArray = deptLeaderTags.trim().split("\\|");
+
+                        // 2. ArrayList로 변환
+                        resultlist = new ArrayList<>(Arrays.asList(splitArray));
+                    }
+                    //etcSuccessCnt = etcSuccessCnt + 1;
+                    etcLogVO.increaseSuccessCount();
+                }
+
+            } catch (Exception e) {
+                //etcFailCnt = etcFailCnt + 1;
+                etcLogVO.increaseFailCount(e.toString());
+            }
+
+        } else {
+            //etcFailCnt = etcFailCnt + 1;
+            etcLogVO.increaseFailCount("EtcQuery not found [" + queryId + "]");
+        }
+
+        return resultlist;
     }
 }

@@ -16,7 +16,7 @@
 		<bulker_service class_name="com.rayful.bulk.service.es.BulkerService" />
 		<bulker_crypt use="no" class_name="com.rayful.bulk.encryption.BulkerBaseCrypt" />
 		<index_service use="yes" async="yes" class_name="com.rayful.bulk.service.es.IndexService" />
-		<etc_reader use="yes" class_name="com.samoocm.service.projectEtcReader" />
+		<etc_reader use="yes" class_name="com.samoocm.service.deptFldEtcReader" />
 
 		<!-- swcm_projects.xml과 동일한 패턴. 폴더 1건 = 1 row. 키는 folderId(이미 유일). -->
 
@@ -29,26 +29,27 @@
 			<column name="sharePrincipalTags" separator="\|" />
 		</db_column_info>
 
-		<data_source last_doc_indexdate="2026-11-17 16:38:45" delete_not_indexed="yes">
+		<data_source last_doc_indexdate="2026-11-24 09:39:35" delete_not_indexed="yes">
 			<query_info>
 				<key_query dataSource="db_conn1" cursor_use="no">
 					<![CDATA[
+-- =====================================================================================
+--   [부서문서 폴더] 풀색인 — "통합검색 > 부서문서 > 폴더" 선택 시 사용
+--   deptLeaderTags 는 etc_query 로 분리(아래), folderId 기준으로 머지한다.
+-- =====================================================================================
 SELECT
-    D.FOLDER_ID                            AS "folderId",
-    D.FOLDER_ID                            AS "dockey"
-FROM METAECM.V_ECM_FOLDERS D
+    FO.FOLDER_ID                             AS "folderId",
+    FO.FOLDER_ID                             AS "dockey",
+    -- FO.FOLDER_NAME                         AS "folderName",      -- 확인 필요
+    FO.FOLDER_PATH                           AS "folderPath",
+    FO.PARENT_ID                             AS "parentFolderId",
+    CU.NAME                                   AS "creatorName"
+FROM V_ECM_FOLDERS FO
+LEFT JOIN V_ECM_USERS CU ON CU.USER_ID = FO.CREATOR_ID
 WHERE 1=1
-AND D.MAP_NAME='부서문서'
--- ===================================================================================
--- [테스트 색인용] 특정 프로젝트 3건에 속한 폴더만 대상으로 할 때. 전체 색인 시 아래 2줄 주석 처리
--- ===================================================================================
-AND ROWNUM <= 10
--- ===================================================================================
--- [운영 전체 색인용]  이 줄의 주석만 해제
--- ===================================================================================
--- AND 1=1
-
-ORDER BY D.FOLDER_ID
+AND FO.MAP_NAME = '부서문서'
+AND FO.FOLDER_ID='PC461'
+-- AND ROWNUM <= 10
 					]]>
 				</key_query>
 
@@ -67,75 +68,111 @@ SELECT 1 FROM DUAL
 				<data_query dataSource="db_conn1">
 					<![CDATA[
 -- =====================================================================================
---   [4-C] 폴더 레벨 색인 — "통합검색 > 부서문서 > 폴더" 선택 시 사용
---   -------------------------------------------------------------------------------------
---   ACL은 폴더 자체 ACL_ID로, 공유는 V_ECM_SHARES(TARGET_TYPE='FOLDER')를
---   FOLDER_ID로 직접 조인해서 판단한다.
---   ===================================================================================== */
-WITH ACL_OWNER_FLAG AS (
-    SELECT DISTINCT ACL_ID FROM METAECM.V_ECM_ACL_READERS
-    WHERE PRINCIPAL_TYPE = 'OWNER' AND CAN_READ = 1
-),
-     ACL_OGROUP_FLAG AS (
-         SELECT DISTINCT ACL_ID FROM METAECM.V_ECM_ACL_READERS
-         WHERE PRINCIPAL_TYPE = 'OGROUP' AND CAN_READ = 1
-     )
+--   [부서문서 폴더] 풀색인 — "통합검색 > 부서문서 > 폴더" 선택 시 사용
+--   deptLeaderTags 는 etc_query 로 분리(아래), folderId 기준으로 머지한다.
+-- =====================================================================================
 SELECT
-    -- ── 폴더 식별 ───────────────────────────────────────────────────
-    D.FOLDER_ID                            AS "folderId",
-    D.FOLDER_ID                            AS "dockey",
-    D.NAME                                 AS "folderName",
-    D.NAME_EN                              AS "folderNameEn",
-    D.NAME_CN                              AS "folderNameCn",
-    D.PARENT_ID                            AS "parentFolderId",
-    D."TYPE"                               AS "folderType",
-    D.STATUS                               AS "folderStatus",
-    D.DESCRIPTION                          AS "folderDescription",
-    D.FOLDER_PATH                          AS "folderPath",
-    D.MAP_NAME                             AS "gnbTabName",       -- 전사문서/부서문서/프로젝트
-    D.CREATOR_ID                           AS "creatorId",
-    D.CREATOR_NAME                         AS "creatorName",
-    TO_CHAR(D.CREATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "createdDate",
-    TO_CHAR(D.UPDATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "updatedDate",
-    '61000'								  AS  "collapseCd",
+    FO.FOLDER_ID                             AS "folderId",
+    FO.FOLDER_ID                             AS "dockey",
+    FO.NAME                           AS "folderName",      -- 확인 필요
+    FO.FOLDER_PATH                           AS "folderPath",
+    FO.PARENT_ID                             AS "parentFolderId",
+    FO.MAP_NAME                              AS "gnbTabName",      -- '부서문서'
+    FO.ACL_ID                                AS "folderAclId",
+    FO.CREATOR_ID                            AS "creatorId",
+    CU.NAME                                   AS "creatorName",
+    TO_CHAR(FO.CREATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "createdDate",       -- 확인 필요
+--    TO_CHAR(FO.LAST_MODIFIED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "lastModifiedDate", -- 확인 필요
+    '70000'                                  AS "collapseCd",
 
-    -- ── ACL: 폴더 자체 ACL_ID 기준 권한 태그 ─────────────────────────
-    D.ACL_ID                               AS "folderAclId",
     (
         (SELECT LISTAGG(R.PRINCIPAL_TYPE || ':' || R.PRINCIPAL_ID, '|')
                         WITHIN GROUP (ORDER BY R.PRINCIPAL_TYPE, R.PRINCIPAL_ID)
-         FROM METAECM.V_ECM_ACL_READERS R
-         WHERE R.ACL_ID = D.ACL_ID
-           AND R.CAN_READ = 1
-           AND R.PRINCIPAL_TYPE NOT IN ('OWNER', 'OGROUP'))
-            ||
-        (CASE WHEN EXISTS (SELECT 1 FROM ACL_OWNER_FLAG O WHERE O.ACL_ID = D.ACL_ID)
-                  THEN '|USER:' || TO_CHAR(D.CREATOR_ID) END)
-            ||
-        (CASE WHEN EXISTS (SELECT 1 FROM ACL_OGROUP_FLAG G WHERE G.ACL_ID = D.ACL_ID)
-                  THEN '|' || (SELECT LISTAGG('DEPT:' || UG.GROUP_ID, '|')
-                                              WITHIN GROUP (ORDER BY UG.GROUP_ID)
-                               FROM METAECM.V_ECM_USER_GROUPS UG
-                               WHERE UG.USER_ID = D.CREATOR_ID)
-            END)
-        )                                        AS "aclPrincipalTags",
-
-    -- ── 공유(SHARE): 폴더 공유 대상 태그(FOLDER_ID 기준) ───────────────
-    (SELECT LISTAGG(
-                CASE WHEN S.SHARED_IS_ALIAS = 1 THEN 'ALIAS:' || S.SHARED_USER_ID
-                     WHEN S.SHARE_TYPE = 1 THEN 'USER:' || S.SHARED_USER_ID
-                     ELSE 'DEPT:' || S.SHARED_USER_ID END, '|')
-                WITHIN GROUP (ORDER BY S.SHARED_USER_ID)
-     FROM METAECM.V_ECM_SHARES S
-     WHERE S.TARGET_TYPE = 'FOLDER'
-       AND S.TARGET_ID = D.FOLDER_ID
-       AND BITAND(NVL(S.AUTHORITY, 0), 2) = 2)   AS "sharePrincipalTags"  -- 공유 권한 태그('|' 구분, 읽기(bit2) 권한만)
-
-FROM METAECM.V_ECM_FOLDERS D
-WHERE D.FOLDER_ID = :folderId
-AND D.MAP_NAME='부서문서'
+           FROM V_ECM_ACL_READERS R
+          WHERE R.ACL_ID = FO.ACL_ID AND R.CAN_READ = 1
+            AND R.PRINCIPAL_TYPE NOT IN ('OWNER', 'OGROUP'))
+        ||
+        (CASE WHEN EXISTS (SELECT 1 FROM V_ECM_ACL_READERS R
+                            WHERE R.ACL_ID = FO.ACL_ID AND R.CAN_READ = 1 AND R.PRINCIPAL_TYPE = 'OWNER')
+              THEN '|USER:' || FO.CREATOR_ID END)
+        ||
+        (CASE WHEN EXISTS (SELECT 1 FROM V_ECM_ACL_READERS R
+                            WHERE R.ACL_ID = FO.ACL_ID AND R.CAN_READ = 1 AND R.PRINCIPAL_TYPE = 'OGROUP')
+              THEN '|' || (SELECT LISTAGG('DEPT:' || UG.GROUP_ID, '|') WITHIN GROUP (ORDER BY UG.GROUP_ID)
+                            FROM V_ECM_USER_GROUPS UG WHERE UG.USER_ID = FO.CREATOR_ID)
+         END)
+    )                                        AS "aclPrincipalTags"
+FROM V_ECM_FOLDERS FO
+LEFT JOIN V_ECM_USERS CU ON CU.USER_ID = FO.CREATOR_ID
+WHERE 1=1
+AND FO.MAP_NAME = '부서문서'
+AND FO.FOLDER_ID = :folderId
 					]]>
 				</data_query>
+				<etc_query id="deptFolder_query" dataSource="db_conn1">
+					<![CDATA[
+-- =====================================================================================
+--   [etc-단건] 부서문서 폴더 — 특정 폴더 1건의 deptLeaderTags만 빠르게 계산
+--   -------------------------------------------------------------------------------------
+--   실시간/증분 색인(폴더 1건 변경 시)용. 풀색인(배치)은 이전 집합 기반 버전을 사용한다.
+--   핵심: FOLDER_ID를 맨 앞에서 단일값으로 걸어 "그 폴더 1개"에서만 계층을 탄다.
+-- =====================================================================================
+-- 부서문서 폴더
+
+WITH
+TARGET_FOLDER AS (
+    SELECT FO.FOLDER_ID
+      FROM V_ECM_FOLDERS FO
+--     WHERE FO.FOLDER_ID = :folderId
+     WHERE FO.FOLDER_ID ='PC461'
+     -- WHERE FO.FOLDER_ID = 'a14c57a6-49d9-442a-ab99-d9090f0f114c'
+),
+
+-- 이 폴더 "하나"에서만 위로 올라간다 (단일 시작점)
+DEPT_ANCESTORS AS (
+    SELECT FO.FOLDER_ID, FO.MAP_ID, LEVEL AS FOLDER_DEPTH
+      FROM V_ECM_FOLDERS FO
+     START WITH FO.FOLDER_ID = (SELECT FOLDER_ID FROM TARGET_FOLDER)
+            AND NVL(FO.PROJECT_YN, 'N') <> 'Y'
+   CONNECT BY NOCYCLE PRIOR FO.PARENT_ID = FO.FOLDER_ID
+          AND NVL(FO.PROJECT_YN, 'N') <> 'Y'
+),
+
+-- 가장 가까운(직속, 자기 자신 포함) 부서 폴더 1개만
+DIRECT_DEPT AS (
+    SELECT G.GROUP_ID
+      FROM DEPT_ANCESTORS DA
+      JOIN V_ECM_GROUPS G ON G.GROUP_ID = DA.FOLDER_ID
+     WHERE DA.MAP_ID = 'DEPT'
+     AND ROWNUM <= 1
+     ORDER BY DA.FOLDER_DEPTH
+     --FETCH FIRST 1 ROW ONLY   -- 11g 이하면 ROWNUM <= 1 로 교체
+),
+
+-- 그 부서에서 위로 올라가며 상위부서 전체 (단일 시작점)
+ANCESTOR_DEPTS AS (
+    SELECT G.GROUP_ID
+      FROM V_ECM_GROUPS G
+     START WITH G.GROUP_ID = (SELECT GROUP_ID FROM DIRECT_DEPT)
+   CONNECT BY NOCYCLE PRIOR G.PARENT_ID = G.GROUP_ID
+),
+
+-- 그 부서들(직속+상위)의 LEADER/TEAM_ADMIN만 모은다
+DEPT_LEADER_USERS AS (
+    SELECT DISTINCT UR.USER_ID
+      FROM ANCESTOR_DEPTS AD
+      JOIN V_ECM_USER_GROUPS UG ON UG.GROUP_ID = AD.GROUP_ID
+      JOIN V_ECM_USER_ROLES UR  ON UR.USER_ID = UG.USER_ID
+      JOIN V_ECM_ROLES R        ON R.ROLE_ID = UR.ROLE_ID
+     WHERE R.ROLE_ID IN ('LEADER', 'TEAM_ADMIN')
+)
+
+SELECT (SELECT FOLDER_ID FROM TARGET_FOLDER) AS "folderId",
+       (SELECT LISTAGG('DEPTLEADER:' || USER_ID, '|') WITHIN GROUP (ORDER BY USER_ID)
+          FROM DEPT_LEADER_USERS)            AS "deptLeaderTags"
+FROM DUAL
+					]]>
+				</etc_query>
 
 			</query_info>
 		</data_source>
