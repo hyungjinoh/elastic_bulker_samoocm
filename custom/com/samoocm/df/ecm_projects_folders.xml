@@ -49,7 +49,7 @@
 			<column name="relatedProjectNos" separator="," />
 		</db_column_info>
 
-		<data_source last_doc_indexdate="2026-11-24 18:27:23" delete_not_indexed="yes">
+		<data_source last_doc_indexdate="2026-11-27 10:17:28" delete_not_indexed="yes">
 			<query_info>
 				<key_query dataSource="db_conn1" cursor_use="no">
 					<![CDATA[
@@ -120,8 +120,8 @@ SELECT
     D.FILE_COUNT                           AS "subFileCount",      -- 현재버전 활성 문서의 중복제거 파일 수(배치 집계값, NULL 가능)
     D.CREATOR_ID                           AS "creatorId",         -- 등록자 ID
     D.CREATOR_NAME                         AS "creatorName",       -- 등록자명
-    TO_CHAR(D.CREATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "createdDate", -- 등록일
-    TO_CHAR(D.UPDATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "updatedDate", -- 수정일시
+    TO_CHAR(D.CREATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "fdCreatedDate", -- 폴더 등록일
+    TO_CHAR(D.UPDATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "fdUpdatedDate", -- 폴더 수정일시
 
     -- ── 소속 프로젝트 ID + 프로젝트 필터용 속성(비정규화, 다른 두 풀색인과 동일 구성) ──
     D.PROJECT_ID                           AS "projectId",
@@ -130,6 +130,7 @@ SELECT
     P.MISNAME                              AS "completionNm",          -- 준공명(등록명 구성요소2)
     P.CONTRACTNAME                         AS "contractName",         -- 계약명
     P.NAME                                 AS "projectName",          -- 프로젝트명
+    TO_CHAR(P.CREATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "createdDate", -- 등록일
     P.SUBPROJECTNO                         AS "subProjectNo",         -- 종속 프로젝트 번호
     P.SUBMISNAME                           AS "subMisName",           -- 종속 프로젝트명
     CASE WHEN P.SUBPROJECTNO IS NOT NULL OR P.SUBMISNAME IS NOT NULL

@@ -376,15 +376,7 @@ PUT ecm_dept_files1
         "type": "keyword"
       },
       "folderPath": {
-        "type": "text",
-        "analyzer": "nori_analyzer", 
-        "search_analyzer": "nori_search_analyzer",
-        "fields": {
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
-          }
-        }
+        "type": "keyword"
       },
       "gnbTabName": {
         "type": "keyword"

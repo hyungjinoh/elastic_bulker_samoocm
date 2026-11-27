@@ -329,17 +329,6 @@ PUT ecm_projects_files1
       "docCode": {
         "type": "keyword"
       },
-      "docStandard": {
-        "type": "text",
-        "analyzer": "nori_analyzer", 
-        "search_analyzer": "nori_search_analyzer",
-        "fields": {
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
-          }
-        }
-      },
       "docCreatorId": {
         "type": "keyword"
       },
@@ -380,26 +369,7 @@ PUT ecm_projects_files1
         "type": "keyword"
       },
       "folderPath": {
-        "type": "text",
-        "analyzer": "nori_analyzer", 
-        "search_analyzer": "nori_search_analyzer",
-        "fields": {
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
-          }
-        }
-      },
-      "areaName": {
-        "type": "text",
-        "analyzer": "nori_analyzer", 
-        "search_analyzer": "nori_search_analyzer",
-        "fields": {
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
-          }
-        }
+        "type": "keyword"
       },
       "projectId": {
         "type": "keyword"
@@ -725,7 +695,7 @@ PUT ecm_projects_files1
         "type": "keyword"
       },
       "businessCost": {
-        "type": "long"
+        "type": "double"
       },
       "businessCostP": {
         "type": "double"
@@ -737,10 +707,10 @@ PUT ecm_projects_files1
         "type": "double"
       },
       "initConstructCost": {
-        "type": "long"
+        "type": "double"
       },
       "finalConstructCost": {
-        "type": "long"
+        "type": "double"
       },
       "designStartDate": {
         "type": "date",

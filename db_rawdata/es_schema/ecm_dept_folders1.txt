@@ -330,14 +330,14 @@ PUT ecm_dept_folders1
           }
         }
       },
-      "folderPath": {
+    "folderPath": {
         "type": "text",
         "analyzer": "nori_analyzer",
         "search_analyzer": "nori_search_analyzer",
         "fields": {
           "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
+            "type": "text",
+            "analyzer": "ngram_analyzer"
           }
         }
       },

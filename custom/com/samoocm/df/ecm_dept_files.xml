@@ -19,9 +19,25 @@
 		<etc_reader use="yes" class_name="com.samoocm.service.deptEtcReader" />
 		<file_helper use="yes" class_name="com.rayful.bulk.attach.DiskFileHelper" />
 		<!--
-			swcm_projects.xml과 동일한 패턴. 파일(첨부) 1건 = 1 row.
-			키는 docSeriesId + '_' + fileId (한 문서에 첨부가 여러 개일 수 있어
-			docSeriesId만으로는 유일하지 않음 — 색인 설계 요약 시트 결정 사항).
+			ecm_company_files.xml과 완전히 동일한 패턴/구조이며, MAP_NAME 필터만
+			'전사문서' → '부서문서'로 바꾼 버전이다. 파일(첨부) 1건 = 1 row.
+			키는 docId + '_' + fileId (한 문서에 첨부가 여러 개일 수 있어
+			docId만으로는 유일하지 않음).
+
+			[2026-11-27] V_ECM_DOCUMENTS_FILES + V_ECM_SHARES 뷰 DDL 변경 반영
+			(ecm_company_files.xml과 동일한 수정 이력 — 상세 설명은 그 파일 참고):
+			- V_ECM_DOCUMENTS_FILES 에는 DOC_SERIES_ID 컬럼이 없다. 버전 체인의 공통 키는
+			  DOC_ROOT_ID(= FW_DOCUMENTS.ROOT_ID, 루트 문서 자신은 NULL일 수 있음)가 대신한다.
+			- V_ECM_SHARES 도 DOC_SERIES_ID → DOC_ROOT_ID 로 컬럼명이 바뀌었고, 더 이상
+			  NVL(ROOT_ID, DOC_ID) 보정을 하지 않은 raw 값을 그대로 노출한다.
+			  → 루트(최초버전) 문서끼리는 양쪽 다 NULL이 되어 단순 비교(S.DOC_ROOT_ID = F.DOC_ROOT_ID)가
+			    조용히 실패하므로, 아래처럼 양쪽 다 NVL로 보정해서 비교한다:
+			      NVL(S.DOC_ROOT_ID, S.TARGET_ID) = NVL(F.DOC_ROOT_ID, F.DOC_ID)
+
+			⚠️ 확인 필요: "collapseCd" = '60000' 은 ecm_company_files.xml(전사문서)에서 쓰던
+			값을 그대로 가져온 것이다. 부서문서용 GNB 탭 그룹 코드가 따로 있다면 바꿔야 한다
+			(코드 체계를 몰라 추정값을 넣지 않았으니, 실제 값 확인 후 data_query의
+			'60000' 부분을 교체할 것).
 		-->
 
 		<db_column_info>
@@ -35,35 +51,37 @@
 			<!-- 본문 추출용: fileRepositoryPath/attachFullName은 data_query 컬럼을 그대로 참조 -->
 			<column name="attach_path" role="file_path" query="file_query" />
 			<column name="attach_nm" role="file_name" query="file_query" />
+
+			<!-- etc-단건: 이 문서가 속한 부서(직속+상위)의 LEADER/TEAM_ADMIN 태그.
+			     data_query/file_query 어디서도 나오는 값이 아니라 etc_reader(com.samoocm.service.deptEtcReader)가
+			     etc_query(id=deptReader_query)를 직접 실행해 채워주므로 query="none" 으로 선언한다.
+			     (query 속성은 "data_query"|"file_query"|"none" 세 값만 허용됨) -->
+			<column name="deptLeaderTags" separator="\|" query="none" />
 		</db_column_info>
 
 		<es_field_info>
 			<field name="fileContent" role="file_data" index="yes" />
 		</es_field_info>
 
-		<data_source last_doc_indexdate="2026-11-24 09:55:29" delete_not_indexed="yes">
+		<data_source last_doc_indexdate="2026-11-27 11:11:00" delete_not_indexed="yes">
 			<query_info>
 				<key_query dataSource="db_conn1" cursor_use="no">
 					<![CDATA[
 SELECT
 -- ── 파일/문서 식별 ───────────────────────────────────────────────
-    F.DOC_SERIES_ID || NVL2(F.FILE_ID, '_' || F.FILE_ID, '')  AS "dockey",
-    F.FILE_ID                               AS "fileId",
+	F.DOC_ID || NVL2(F.FILE_ID, '_' || F.FILE_ID, '')   AS "dockey",
     F.DOC_ID                                AS "docId",
-    F.DOC_SERIES_ID                         AS "docSeriesId",   -- 문서 시리즈 ID(버전 공통 키)
+    F.FILE_ID                               AS "fileId",
+    F.DOC_ROOT_ID                           AS "docRootId",       -- 버전 체인 공통 키(구 docSeriesId 역할)
     F.MAP_NAME                              AS "mapName",          -- '부서문서'
     CU.NAME                                 AS "creatorName",
-    -- 실제 컬럼명은 DESC V_ECM_DOCUMENTS_FILES 로 확인 후 채워 넣는다  -- 확인 필요
     F.DOC_ACL_ID                             AS "docAclId",
     '부서문서'                                AS "gnbTabName"
 FROM V_ECM_DOCUMENTS_FILES F
 LEFT JOIN V_ECM_USERS CU ON CU.USER_ID = F.DOC_CREATOR_ID
 WHERE 1=1
 AND F.MAP_NAME = '부서문서'
---AND F.DOC_SERIES_ID='992392e2-6562-499c-9d85-35441518f4ba';
-  AND F.DOC_SERIES_ID='252841ee-26dd-40c0-89bd-3ab4a42cb4bd'  -- 삼우씨엠_DRM 문서 테스트.docx
---AND F.DOC_SERIES_ID='2b39547d-9d8f-4679-9c7a-1573972b84f1'	-- OCR 처리되는 문서, 나비.png
--- AND ROWNUM <= 10
+AND ROWNUM <= 10
 					]]>
 				</key_query>
 
@@ -86,12 +104,12 @@ SELECT 1 FROM DUAL
 --   -------------------------------------------------------------------------------------
 SELECT
 -- ── 파일/문서 식별 ───────────────────────────────────────────────
-	F.DOC_SERIES_ID || NVL2(F.FILE_ID, '_' || F.FILE_ID, '')  AS "dockey",
+	F.DOC_ID || NVL2(F.FILE_ID, '_' || F.FILE_ID, '')   AS "dockey",
     F.FILE_ID                               AS "fileId",
-    F.MAP_NAME                              AS "mapName",          -- '전사문서'
-    F.DOC_CREATOR_ID                        AS "creatorId",
+    F.MAP_NAME                              AS "mapName",          -- '부서문서'
+--    F.DOC_CREATOR_ID                        AS "creatorId",
     CU.NAME                                  AS "creatorName",
-    F.DOC_SERIES_ID                        AS "docSeriesId",   -- 문서 시리즈 ID(버전 공통 키)
+    F.DOC_ROOT_ID                           AS "docRootId",      -- 버전 체인 공통 키(구 docSeriesId 역할)
 	F.DOC_ID                               AS "docId",         -- 문서 ID(최신 버전)
 	F.DOC_NAME                             AS "docName",       -- 문서명
 	F.FILE_NAME                            AS "fileName",      -- 파일명
@@ -109,14 +127,13 @@ SELECT
 	F.DOC_UPDATER_NAME                     AS "docUpdaterName",
 	TO_CHAR(F.DOC_UPDATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "docUpdatedDate",	-- 문서 수정일
 
-    -- 실제 컬럼명은 DESC V_ECM_DOCUMENTS_FILES 로 확인 후 채워 넣는다  -- 확인 필요
     F.DOC_ACL_ID                             AS "docAclId",
 
 -- ── 폴더/영역 ─────────────────────────────────────────────────────
     F.FOLDER_ID                            AS "folderId",
     F.FOLDER_PATH                          AS "folderPath",
     F.MAP_NAME                             AS "gnbTabName",      -- 전사문서/부서문서/프로젝트
-	'60000'								  AS  "collapseCd",
+	'60000'								  AS  "collapseCd",      -- ⚠️ TODO: 부서문서용 실제 코드로 확인 후 교체(전사문서 값 임시 사용)
 
 -- ── ACL 기반 권한 태그 (프로젝트와 동일 패턴) ──────────────────
     (
@@ -137,11 +154,13 @@ SELECT
          END)
         ||
         -- ── 공유(SHARE) 기반 권한 태그 ── 문서는 프로젝트와 달리 공유가 적용된다
+        -- V_ECM_SHARES.DOC_ROOT_ID / V_ECM_DOCUMENTS_FILES.DOC_ROOT_ID 둘 다 보정 없는 raw 값이라
+        -- 루트(최초버전) 문서끼리는 NULL=NULL이 되어 매칭이 실패한다. 양쪽 다 NVL로 보정해서 비교.
         (CASE WHEN EXISTS (
                 SELECT 1 FROM V_ECM_SHARES S
                  WHERE BITAND(S.AUTHORITY, 2) = 2
                    AND S.SHARED_IS_ALIAS = '1' AND S.SHARED_USER_ID = 'WORLD'
-                   AND ((S.TARGET_TYPE = 'DOCUMENT' AND S.DOC_SERIES_ID = F.DOC_SERIES_ID)
+                   AND ((S.TARGET_TYPE = 'DOCUMENT' AND NVL(S.DOC_ROOT_ID, S.TARGET_ID) = NVL(F.DOC_ROOT_ID, F.DOC_ID))
                      OR (S.TARGET_TYPE = 'FOLDER'   AND S.TARGET_ID = F.FOLDER_ID)
                      OR (S.TARGET_TYPE = 'FOLDER'   AND S.SUB_FOLDER_SHARE_YN = 'Y'
                          AND EXISTS (SELECT 1 FROM V_ECM_FOLDERS O
@@ -156,7 +175,7 @@ SELECT
            FROM V_ECM_SHARES S
           WHERE BITAND(S.AUTHORITY, 2) = 2
             AND NVL(S.SHARED_IS_ALIAS, '0') = '0'
-            AND ((S.TARGET_TYPE = 'DOCUMENT' AND S.DOC_SERIES_ID = F.DOC_SERIES_ID)
+            AND ((S.TARGET_TYPE = 'DOCUMENT' AND NVL(S.DOC_ROOT_ID, S.TARGET_ID) = NVL(F.DOC_ROOT_ID, F.DOC_ID))
               OR (S.TARGET_TYPE = 'FOLDER'   AND S.TARGET_ID = F.FOLDER_ID)
               OR (S.TARGET_TYPE = 'FOLDER'   AND S.SUB_FOLDER_SHARE_YN = 'Y'
                   AND EXISTS (SELECT 1 FROM V_ECM_FOLDERS O
@@ -168,26 +187,48 @@ FROM V_ECM_DOCUMENTS_FILES F
 LEFT JOIN V_ECM_USERS CU ON CU.USER_ID = F.DOC_CREATOR_ID
 WHERE 1=1
 AND F.MAP_NAME = '부서문서'
-AND F.DOC_SERIES_ID = :docSeriesId
+AND F.DOC_ID = :docId
 AND (F.FILE_ID = :fileId OR (F.FILE_ID IS NULL AND :fileId IS NULL))
 					]]>
 				</data_query>
+				<file_query id="file_query" dataSource="db_conn1">
+					<![CDATA[
+SELECT
+    -- ===================================================================================
+    -- [테스트용] 고정 로컬 경로. 파이프라인 검증 후 아래 운영용으로 교체
+    -- ===================================================================================
+       'C:\workspace\samoocm\synap_v4\in\review.pptx'   AS "attach_path",
+    -- F.FILE_NAME            AS "attach_nm"
+    'review.pptx'  AS "attach_nm"
+    -- F.FILE_REPOSITORY_PATH                        AS "attach_path",
+    -- F.FILE_NAME || '.' || F.FILE_EXTENSION         AS "attach_nm"
+FROM V_ECM_DOCUMENTS_FILES F
+WHERE F.DOC_IS_CURRENT = 1
+AND F.MAP_NAME = '부서문서'
+AND F.DOC_ID = :docId
+AND (F.FILE_ID = :fileId OR (F.FILE_ID IS NULL AND :fileId IS NULL))
+					]]>
+				</file_query>
+
 				<etc_query id="deptReader_query" dataSource="db_conn1">
 					<![CDATA[
 -- =====================================================================================
 --   [etc-단건] 부서문서 — 특정 문서 1건의 deptLeaderTags만 빠르게 계산
 --   -------------------------------------------------------------------------------------
 --   실시간/증분 색인(문서 1건 변경 시)용. 풀색인(배치)은 이전 버전을 그대로 사용한다.
---   핵심: DOC_ID 필터를 맨 앞에서 걸어 "그 문서의 폴더 1개"에서만 계층을 탄다.
+--   핵심: DOC_ID(+FILE_ID) 필터를 맨 앞에서 걸어 "그 문서의 폴더 1개"에서만 계층을 탄다.
+--
+--   [2026-11-27] V_ECM_DOCUMENTS_FILES 뷰 DDL 변경 반영:
+--   이 뷰엔 DOC_SERIES_ID 컬럼이 없다. TARGET_DOC 필터를 data_query/file_query와 같은
+--   방식(F.DOC_ID = :docId AND FILE_ID 매칭)으로 바꾸고, DOC_SERIES_ID → DOC_ROOT_ID로 교체했다.
 -- =====================================================================================
 WITH
 TARGET_DOC AS (
-    SELECT F.DOC_ID, F.FOLDER_ID, F.DOC_SERIES_ID
+    SELECT F.DOC_ID, F.FOLDER_ID, F.DOC_ROOT_ID
       FROM V_ECM_DOCUMENTS_FILES F
---     WHERE F.DOC_ID = :docId
-      WHERE 1=1
-      AND F.DOC_SERIES_ID = :docSeriesId
-      AND F.FILE_ID = :fileId
+     WHERE F.DOC_ID = :docId
+       AND (F.FILE_ID = :fileId OR (F.FILE_ID IS NULL AND :fileId IS NULL))
+       AND F.MAP_NAME = '부서문서'
 ),
 
 -- 이 문서의 폴더 "하나"에서만 위로 올라간다 (IN-리스트가 아니라 단일 FOLDER_ID)
@@ -235,25 +276,6 @@ SELECT (SELECT DOC_ID FROM TARGET_DOC) AS "docId",
 FROM DUAL
 					]]>
 				</etc_query>
-				<file_query id="file_query" dataSource="db_conn1">
-					<![CDATA[
-SELECT
-    -- ===================================================================================
-    -- [테스트용] 고정 로컬 경로. 파이프라인 검증 후 아래 운영용으로 교체
-    -- ===================================================================================
---       'C:\workspace\samoocm\synap_v4\in\review.pptx'   AS "attach_path",
---       'C:\workspace\samoocm\synap_v4\in\8e1e1c28db8f249ddbc131316e560f6d5acbfdd369940e9a32d3ab5fff38025c' AS "attach_path",
-       'C:\workspace\samoocm\synap_v4\in\ocr-test.jpg' AS "attach_path",
-     F.FILE_NAME            AS "attach_nm"
-    -- F.FILE_REPOSITORY_PATH                        AS "attach_path",
-    -- F.FILE_NAME || '.' || X.FILE_EXTENSION         AS "attach_nm"
-FROM V_ECM_DOCUMENTS_FILES F
-WHERE 1=1
- AND F.MAP_NAME = '부서문서'
- AND F.DOC_SERIES_ID = :docSeriesId
- AND (F.FILE_ID = :fileId OR (F.FILE_ID IS NULL AND :fileId IS NULL))
-					]]>
-				</file_query>
 
 			</query_info>
 		</data_source>

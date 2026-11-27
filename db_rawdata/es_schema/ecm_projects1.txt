@@ -335,9 +335,9 @@ PUT ecm_projects1
         "type": "date",
         "format": "strict_date_optional_time||yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||epoch_millis"
       },
-      "projectStatus": {
+      "creatorName": {
         "type": "text",
-        "analyzer": "nori_analyzer", 
+        "analyzer": "nori_analyzer",
         "search_analyzer": "nori_search_analyzer",
         "fields": {
           "keyword": {
@@ -346,16 +346,11 @@ PUT ecm_projects1
           }
         }
       },
+      "projectStatus": {
+        "type": "keyword"
+      },
       "saveStatus": {
-        "type": "text",
-        "analyzer": "nori_analyzer", 
-        "search_analyzer": "nori_search_analyzer",
-        "fields": {
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
-          }
-        }
+        "type": "keyword"
       },
       "transferStatusCd": {
         "type": "keyword"
@@ -623,7 +618,7 @@ PUT ecm_projects1
         "type": "keyword"
       },
       "businessCost": {
-        "type": "long"
+        "type": "double"
       },
       "businessCostP": {
         "type": "double"
@@ -635,10 +630,10 @@ PUT ecm_projects1
         "type": "double"
       },
       "initConstructCost": {
-        "type": "long"
+        "type": "double"
       },
       "finalConstructCost": {
-        "type": "long"
+        "type": "double"
       },
       "designStartDate": {
         "type": "date",

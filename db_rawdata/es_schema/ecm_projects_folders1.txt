@@ -320,14 +320,22 @@ PUT ecm_projects_folders1
           }
         }
       },
-      "folderPath": {
+      "fdCreatedDate": {
+        "type": "date",
+        "format": "strict_date_optional_time||yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||epoch_millis"
+      },
+      "fdUpdatedDate": {
+        "type": "date",
+        "format": "strict_date_optional_time||yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||epoch_millis"
+      },
+    "folderPath": {
         "type": "text",
         "analyzer": "nori_analyzer",
         "search_analyzer": "nori_search_analyzer",
         "fields": {
           "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
+            "type": "text",
+            "analyzer": "ngram_analyzer"
           }
         }
       },
@@ -427,6 +435,12 @@ PUT ecm_projects_folders1
             "ignore_above": 512
           }
         }
+      },
+      "subFolderCount": {
+        "type": "integer"
+      },
+      "subFileCount": {
+        "type": "integer"
       },
       "projectSecurityLevel": {
         "type": "keyword"

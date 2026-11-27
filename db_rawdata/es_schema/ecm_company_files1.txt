@@ -376,15 +376,7 @@ PUT ecm_company_files1
         "type": "keyword"
       },
       "folderPath": {
-        "type": "text",
-        "analyzer": "nori_analyzer", 
-        "search_analyzer": "nori_search_analyzer",
-        "fields": {
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 512
-          }
-        }
+        "type": "keyword"
       },
       "gnbTabName": {
         "type": "keyword"
@@ -411,10 +403,6 @@ PUT ecm_company_files1
             "ignore_above": 512
           }
         }
-      },
-      "fileCreatedDate": {
-        "type": "date",
-        "format": "strict_date_optional_time||yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||epoch_millis"
       },
       "fileRepositoryName": {
         "type": "keyword"

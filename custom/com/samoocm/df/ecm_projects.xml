@@ -35,7 +35,7 @@
 			<column name="aclPrincipalTags" separator="\|" />
 		</db_column_info>
 
-		<data_source last_doc_indexdate="2026-11-24 14:55:59" delete_not_indexed="yes">
+		<data_source last_doc_indexdate="2026-11-27 10:18:37" delete_not_indexed="yes">
 			<query_info>
 				<key_query dataSource="db_conn1" cursor_use="no">
 					<![CDATA[

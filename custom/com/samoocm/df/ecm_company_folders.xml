@@ -16,7 +16,7 @@
 		<bulker_service class_name="com.rayful.bulk.service.es.BulkerService" />
 		<bulker_crypt use="no" class_name="com.rayful.bulk.encryption.BulkerBaseCrypt" />
 		<index_service use="yes" async="yes" class_name="com.rayful.bulk.service.es.IndexService" />
-		<etc_reader use="yes" class_name="com.samoocm.service.projectEtcReader" />
+		<etc_reader use="yes" class_name="com.samoocm.service.companyEtcReader" />
 
 		<!-- swcm_projects.xml과 동일한 패턴. 폴더 1건 = 1 row. 키는 folderId(이미 유일). -->
 
@@ -29,7 +29,7 @@
 			<column name="sharePrincipalTags" separator="\|" />
 		</db_column_info>
 
-		<data_source last_doc_indexdate="2026-11-23 20:00:58" delete_not_indexed="yes">
+		<data_source last_doc_indexdate="2026-11-27 10:47:42" delete_not_indexed="yes">
 			<query_info>
 				<key_query dataSource="db_conn1" cursor_use="no">
 					<![CDATA[
@@ -86,7 +86,7 @@ SELECT
     CU.NAME                                   AS "creatorName",
     -- TO_CHAR(FO.CREATED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "createdDate",       -- 확인 필요
     -- TO_CHAR(FO.LAST_MODIFIED_DATE, 'YYYY-MM-DD"T"HH24:MI:SS') AS "lastModifiedDate", -- 확인 필요
-    '70000'                                  AS "collapseCd",
+    '61000'                                  AS "collapseCd",
 
     -- ── ACL 기반 권한 태그 (공유 없음, 문서 쿼리에서 공유 블록만 제외한 버전) ──
     (
